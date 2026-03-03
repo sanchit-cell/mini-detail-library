@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Detail Library</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f6f8;
+      color: #333;
+      padding: 20px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    h1 { text-align: center; margin-bottom: 24px; color: #1a237e; }
+    h2 { margin: 24px 0 12px; color: #283593; border-bottom: 2px solid #c5cae9; padding-bottom: 4px; }
+
+    /* Cards */
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    /* Detail list */
+    .detail-item {
+      border-left: 4px solid #3f51b5;
+      padding: 12px 16px;
+      margin-bottom: 10px;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .detail-item h3 { color: #1a237e; margin-bottom: 4px; }
+    .detail-item .meta { font-size: 0.85em; color: #666; margin-bottom: 4px; }
+    .detail-item .tags { font-size: 0.8em; color: #5c6bc0; }
+
+    /* Search */
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .search-box input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #c5cae9;
+      border-radius: 6px;
+      font-size: 1em;
+    }
+
+    /* Form */
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 4px; }
+    .form-group select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #c5cae9;
+      border-radius: 6px;
+      font-size: 1em;
+      background: #fff;
+    }
+
+    /* Buttons */
+    button {
+      padding: 10px 24px;
+      background: #3f51b5;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1em;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover { background: #283593; }
+
+    /* Suggestion result */
+    .suggestion-result {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 8px;
+      display: none;
+    }
+    .suggestion-result.found {
+      display: block;
+      background: #e8f5e9;
+      border: 1px solid #66bb6a;
+    }
+    .suggestion-result.not-found {
+      display: block;
+      background: #fff3e0;
+      border: 1px solid #ffa726;
+    }
+    .suggestion-result h3 { margin-bottom: 8px; }
+    .suggestion-result .explanation {
+      font-style: italic;
+      color: #2e7d32;
+      margin-top: 8px;
+    }
+
+    #details-list .empty-msg, #search-results .empty-msg {
+      color: #999;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🏗️ Mini Detail Library</h1>
+
+  <!-- ─── Section 1: All Details ─── -->
+  <h2>📋 All Details</h2>
+  <div id="details-list"><p class="empty-msg">Loading...</p></div>
+
+  <!-- ─── Section 2: Search ─── -->
+  <h2>🔍 Search Details</h2>
+  <div class="card">
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="Search by title, tags, or description..." />
+      <button onclick="searchDetails()">Search</button>
+    </div>
+    <div id="search-results"></div>
+  </div>
+
+  <!-- ─── Section 3: Suggest Detail ─── -->
+  <h2>💡 Suggest Detail</h2>
+  <div class="card">
+    <div class="form-group">
+      <label for="host-element">Host Element</label>
+      <select id="host-element">
+        <option value="">-- Select --</option>
+        <option value="External Wall">External Wall</option>
+        <option value="Window">Window</option>
+        <option value="Internal Wall">Internal Wall</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="adjacent-element">Adjacent Element</label>
+      <select id="adjacent-element">
+        <option value="">-- Select --</option>
+        <option value="Slab">Slab</option>
+        <option value="External Wall">External Wall</option>
+        <option value="Floor">Floor</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="exposure">Exposure</label>
+      <select id="exposure">
+        <option value="">-- Select --</option>
+        <option value="External">External</option>
+        <option value="Internal">Internal</option>
+      </select>
+    </div>
+    <button onclick="suggestDetail()">Get Suggestion</button>
+
+    <div id="suggestion-result" class="suggestion-result"></div>
+  </div>
+
+  <script>
+    const API_BASE = '';
+
+    // ─── Render detail item HTML ───
+    function renderDetail(d) {
+      return `
+        <div class="detail-item">
+          <h3>${d.title}</h3>
+          <div class="meta"><strong>Category:</strong> ${d.category} | <strong>ID:</strong> ${d.id}</div>
+          <div>${d.description}</div>
+          <div class="tags">Tags: ${d.tags}</div>
+        </div>
+      `;
+    }
+
+    // ─── Load all details on page load ───
+    async function loadDetails() {
+      try {
+        const res = await fetch(`${API_BASE}/details`);
+        const data = await res.json();
+        const container = document.getElementById('details-list');
+        if (data.length === 0) {
+          container.innerHTML = '<p class="empty-msg">No details found.</p>';
+        } else {
+          container.innerHTML = data.map(renderDetail).join('');
+        }
+      } catch (err) {
+        document.getElementById('details-list').innerHTML =
+          '<p class="empty-msg">Error loading details. Make sure the server is running.</p>';
+      }
+    }
+
+    // ─── Search details ───
+    async function searchDetails() {
+      const q = document.getElementById('search-input').value.trim();
+      const container = document.getElementById('search-results');
+
+      if (!q) {
+        container.innerHTML = '<p class="empty-msg">Please enter a search term.</p>';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/details/search?q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (data.length === 0) {
+          container.innerHTML = '<p class="empty-msg">No results found.</p>';
+        } else {
+          container.innerHTML = data.map(renderDetail).join('');
+        }
+      } catch (err) {
+        container.innerHTML = '<p class="empty-msg">Error searching. Check console.</p>';
+      }
+    }
+
+    // Search on Enter key
+    document.getElementById('search-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') searchDetails();
+    });
+
+    // ─── Suggest detail ───
+    async function suggestDetail() {
+      const host_element = document.getElementById('host-element').value;
+      const adjacent_element = document.getElementById('adjacent-element').value;
+      const exposure = document.getElementById('exposure').value;
+      const container = document.getElementById('suggestion-result');
+
+      if (!host_element && !adjacent_element && !exposure) {
+        container.className = 'suggestion-result not-found';
+        container.innerHTML = '<p>Please select at least one option.</p>';
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/suggest-detail`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ host_element, adjacent_element, exposure }),
+        });
+        const data = await res.json();
+
+        if (data.match_found) {
+          container.className = 'suggestion-result found';
+          container.innerHTML = `
+            <h3>✅ Suggested Detail</h3>
+            ${renderDetail(data.suggestion)}
+            <div class="explanation"><strong>Why:</strong> ${data.explanation}</div>
+            <div style="margin-top:6px; font-size:0.85em; color:#555;">Match score: ${data.match_score}/3</div>
+          `;
+        } else {
+          container.className = 'suggestion-result not-found';
+          container.innerHTML = `
+            <h3>⚠️ No Match Found</h3>
+            <p>${data.message}</p>
+          `;
+        }
+      } catch (err) {
+        container.className = 'suggestion-result not-found';
+        container.innerHTML = '<p>Error getting suggestion. Check console.</p>';
+      }
+    }
+
+    // ─── Init ───
+    loadDetails();
+  </script>
+
+</body>
+</html>
